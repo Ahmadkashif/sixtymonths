@@ -1,0 +1,2 @@
+/** Five years of months. The look-back window is the marked part. */
+export const Logo = () => <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="3" width="30" height="26" rx="2" fill="currentColor" />{[0, 1, 2, 3, 4].map((y) => [0, 1, 2, 3].map((x) => <rect key={`${x}${y}`} x={4 + x * 6.25} y={6 + y * 4.2} width="5.25" height="3.2" fill={y * 4 + x > 2 && y * 4 + x < 16 ? "#ffe04a" : "#fff"} opacity={y * 4 + x > 2 && y * 4 + x < 16 ? 1 : 0.38} />))}</svg>;

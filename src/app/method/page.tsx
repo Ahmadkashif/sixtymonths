@@ -1,0 +1,15 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { stateNames } from "@/engine";
+import { score, tests } from "@/site/data";
+import { Site } from "@/site/frame";
+export const metadata: Metadata = { title: "How we tested it", description: "Every worked example from the Florida and Virginia manuals we checked against, and what Sixty Months leaves out." };
+const Mark = ({ ok }: { ok: boolean }) => <span className={`mark ${ok ? "good" : "draft"}`}>{ok ? "Same" : "Different"}</span>;
+export default function Page() {
+  return <Site><div className="wrap page"><h1>Checked against the states&apos; own examples</h1><p className="lead">Both manuals print worked examples for caseworkers. We entered each one, with the figures of its own year, and compared answers.</p>
+    <div className="scroll" tabIndex={0} role="region" aria-label="Worked examples"><table className="table examples"><thead><tr><th>Example</th><th>The manual&apos;s answer</th><th>Sixty Months</th><th>Simple short cut</th></tr></thead><tbody>{tests.map((t) => <tr key={`${t.at}${t.about}`}><td><b>{stateNames[t.state]}, {t.at}</b><br />{t.about}</td><td data-for="The manual">{t.answer}</td><td data-for="Ours"><Mark ok={t.right} /></td><td data-for="Short cut"><Mark ok={t.simple} /></td></tr>)}</tbody><tfoot><tr><th scope="row">Same, of {score.all}</th><td /><td data-for="Ours">{score.right}</td><td data-for="Short cut">{score.simple}</td></tr></tfoot></table></div>
+    <div className="prose"><p>&ldquo;Simple short cut&rdquo; is arithmetic we wrote for comparison: half the savings for the spouse, gifts divided by the monthly cost to one decimal, homes never counted. It is not another company&rsquo;s product.</p>
+      <h2>What this does and doesn&apos;t show</h2><p>We also read our rules from these manuals. So the examples show that we understood them. They are not an independent check, and they don&apos;t show what a caseworker, a hearing officer or a judge will decide.</p><p>We also worked five whole made-up families by hand from the text of the rules before looking at the program&apos;s answer. The first run got one wrong: it gave a date after a home had begun to count. We fixed that, and all five are now run as tests every time the program changes.</p>
+      <h2>What we leave out</h2><ul><li>Care at home and in assisted living. Both have their own programs and waiting lists.</li><li>Couples where both need care.</li><li>What the state may ask back from an estate.</li><li>Tax on retirement money, gains or gifts.</li><li>Benefits from the Department of Veterans Affairs.</li><li>Interest, price rises and the living costs of the spouse at home.</li><li>Any month before January 2027, and any month whose figures we haven&apos;t read.</li></ul>
+      <h2>What only a person can decide</h2><p>Whether a transfer is exempt, whether a trust&apos;s wording works, whether an asset can really be sold, and whether a route is right for a family. The program marks these &ldquo;Check&rdquo; and leaves them to the attorney.</p><p><Link prefetch={false} href="/contact">Tell us</Link> if you find a rule we read wrong.</p></div></div></Site>;
+}
