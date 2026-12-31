@@ -1,0 +1,22 @@
+import { z } from "zod";
+import { type CaseRow, getCase, saveCase } from "@/product/cases";
+import { Doc } from "@/product/doc";
+import { api } from "@/server/api";
+import { assertRoom } from "@/server/plans";
+
+export const GET = api(({ ws, params }) => ({ case: getCase(ws.data, params.id) }));
+export const PUT = api(async ({ ws, params, body }) => {
+  const { version, doc } = await body(z.object({ version: z.number().int(), doc: Doc }));
+  return { case: saveCase(ws, params.id, version, doc) };
+});
+export const PATCH = api(async ({ ws, params, body }) => {
+  const { closed } = await body(z.object({ closed: z.boolean() })), c = getCase(ws.data, params.id);
+  if (!closed && c.closed) assertRoom(ws.id, "open cases");
+  ws.data.update<CaseRow>("client_case", c.id, { closed });
+  ws.record(closed ? "case.closed" : "case.reopened", c.name);
+});
+export const DELETE = api(({ ws, params }) => {
+  const c = getCase(ws.data, params.id);
+  ws.data.remove("client_case", c.id);
+  ws.record("case.deleted", c.name);
+});
