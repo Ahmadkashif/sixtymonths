@@ -2,13 +2,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Case } from "@/product/cases";
 import type { Doc } from "@/product/doc";
+import { factsOf } from "@/product/facts";
 import { send } from "../send";
 
-export type Change = (f: (d: Doc) => Doc) => void;
+/** `check` asks the server to note a new check by the attorney. Nothing else makes one. */
+export type Change = (f: (d: Doc) => Doc, check?: boolean) => void;
 /** Holds one case on the screen and saves every change on its own, one after the other, so Undo takes back one change. */
 export function useCase(first: Case) {
   const [doc, setDoc] = useState(first.doc), [state, setState] = useState<"saved" | "saving" | "error">("saved"), [error, setError] = useState("");
-  const latest = useRef(first.doc), queue = useRef<Doc[]>([]), version = useRef(first.version), running = useRef<Promise<boolean> | null>(null);
+  const latest = useRef(first.doc), queue = useRef<{ doc: Doc; check?: boolean }[]>([]), version = useRef(first.version), running = useRef<Promise<boolean> | null>(null);
 
   /** Saves now what is not saved yet. True when all is safe on the server. */
   const flush = useCallback((): Promise<boolean> => {
@@ -19,7 +21,7 @@ export function useCase(first: Case) {
         let saved: Case | null = null;
         while (queue.current.length) {
           setState("saving");
-          saved = (await send<{ case: Case }>(`/api/cases/${first.id}`, { version: version.current, doc: queue.current[0] }, "PUT")).case;
+          saved = (await send<{ case: Case }>(`/api/cases/${first.id}`, { version: version.current, ...queue.current[0] }, "PUT")).case;
           version.current = saved.version; queue.current.shift();
         }
         // The server may tidy a case, and drops a review that no longer stands.
@@ -30,8 +32,11 @@ export function useCase(first: Case) {
     })());
   }, [first.id]);
 
-  const change: Change = useCallback((f) => {
-    latest.current = f(latest.current); queue.current.push(latest.current);
+  const change: Change = useCallback((f, check) => {
+    const was = latest.current; let doc = f(was);
+    // A changed fact takes the check away here too, so the next change doesn't send it again.
+    if (!check && doc.review && JSON.stringify(factsOf(doc)) !== JSON.stringify(factsOf(was))) doc = { ...doc, review: null };
+    latest.current = doc; queue.current.push({ doc, check });
     setDoc(latest.current); setState("saving"); void flush();
   }, [flush]);
 

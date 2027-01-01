@@ -9,7 +9,7 @@ type Made = { id: string; version: number; doc: Doc; closed: boolean };
 const review = { by: "Lee Sample", on: "2026-12-31", note: "", seen: "" };
 const team = async () => { const o = await signUp(); return { o, m: await join(o) }; };
 const make = async (p: Person): Promise<Made> => { const d = { ...harold(), review: null }, c = (await p.ok("POST", "/api/cases", { name: "New", state: d.state, start: d.start, married: d.married })).case; return (await p.ok("PUT", `/api/cases/${c.id}`, { version: 1, doc: d })).case; };
-const save = async (p: Person, c: Made, change: Partial<Doc>): Promise<Made> => (await p.ok("PUT", `/api/cases/${c.id}`, { version: c.version, doc: { ...c.doc, ...change } })).case;
+const save = async (p: Person, c: Made, change: Partial<Doc>): Promise<Made> => (await p.ok("PUT", `/api/cases/${c.id}`, { version: c.version, doc: { ...c.doc, ...change }, check: !!change.review })).case;
 const undo = async (p: Person, c: Made): Promise<Made> => (await p.ok("POST", `/api/cases/${c.id}/undo`, { version: c.version })).case;
 const close = (p: Person, c: Made, closed = true) => p.ok("PATCH", `/api/cases/${c.id}`, { closed });
 const said = async (p: Person, c: Made) => ((await p.ok("GET", `/api/cases/${c.id}/changes`)).changes as { what: string }[]).map(x => x.what);

@@ -208,6 +208,23 @@ test("a check stands when a note is typed before the check is saved", async ({ p
   await expect(page.locator(".case-top").getByText("Checked by June Doe")).toBeVisible();
 });
 
+test("a check that a changed fact took away stays away, and the attorney can check again", async ({ page }) => {
+  await sample(page);
+  await page.getByRole("link", { name: "Sample: Harold and Joan" }).click();
+  const top = page.locator(".case-top"); await expect(top.getByText("Checked by Lee Sample")).toBeVisible();
+  await side(page, "Facts"); await part(page, "Notes"); await part(page, "Care");
+  // The answer to the first save is held until the note is typed.
+  let free = () => {}; const typed = new Promise<void>((done) => { free = done; }), sent: string[] = [];
+  await page.route("**/api/cases/*", async (route) => { if (route.request().method() !== "PUT") return route.continue(); sent.push(route.request().postData()!); const res = await route.fetch(); await typed; await route.fulfill({ response: res }); });
+  await fill(page, "Private cost a month", "9,000"); await expect(top.getByText("Draft, not checked")).toBeVisible();
+  await fill(page, "Notes for the file", "Called the bank"); free();
+  await expect.poll(() => sent.length).toBe(2); await saved(page); await page.reload();
+  await expect(top.getByText("Draft, not checked")).toBeVisible();
+  await tab(page, "Check and print");
+  await page.getByLabel("Attorney", { exact: true }).fill("June Doe"); await page.getByLabel("Note, printed on the worksheet").fill("New cost seen"); await page.getByRole("button", { name: "Mark as checked" }).click();
+  await saved(page); await page.reload(); await expect(top.getByText("Checked by June Doe")).toBeVisible();
+});
+
 test("the case screen works by keyboard alone", async ({ page }) => {
   await sample(page);
   await page.getByRole("link", { name: "Sample: Harold and Joan" }).click();
