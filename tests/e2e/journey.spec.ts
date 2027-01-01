@@ -194,6 +194,20 @@ test("the sample needs no account, and every screen of it is accessible", async 
   }
 });
 
+test("a check stands when a note is typed before the check is saved", async ({ page }) => {
+  await sample(page);
+  await page.getByRole("link", { name: "Sample: Luis" }).click();
+  await side(page, "Facts"); await part(page, "Notes");
+  // The answer to the first save is held until the note is typed.
+  let free = () => {}; const typed = new Promise<void>((done) => { free = done; }), sent: string[] = [];
+  await page.route("**/api/cases/*", async (route) => { if (route.request().method() !== "PUT") return route.continue(); sent.push(route.request().postData()!); const res = await route.fetch(); await typed; await route.fulfill({ response: res }); });
+  await tab(page, "Check and print");
+  await page.getByLabel("Attorney", { exact: true }).fill("June Doe"); await page.getByLabel("Note, printed on the worksheet").fill("Bank letter seen"); await page.getByRole("button", { name: "Mark as checked" }).click();
+  await side(page, "Facts"); await fill(page, "Notes for the file", "Called the bank"); free();
+  await expect.poll(() => sent.length).toBe(2); await saved(page);
+  await expect(page.locator(".case-top").getByText("Checked by June Doe")).toBeVisible();
+});
+
 test("the case screen works by keyboard alone", async ({ page }) => {
   await sample(page);
   await page.getByRole("link", { name: "Sample: Harold and Joan" }).click();
