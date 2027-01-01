@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { answer, checkedStill } from "@/product/answer";
 import type { Doc } from "@/product/doc";
 import { harold, luis, ruth } from "@/product/seed";
 import { join, signUp } from "./helpers";
@@ -56,4 +57,15 @@ test("a closed case makes room, and opening it again needs room", async () => {
   const more = { name: "One more", state: "VA", start: "2027-02" };
   expect((await p.post("/api/cases", more)).status).toBe(402); await p.ok("PATCH", `/api/cases/${ids[0]}`, { closed: true }); await p.ok("POST", "/api/cases", more);
   expect((await p.call("PATCH", `/api/cases/${ids[0]}`, { closed: false })).status).toBe(402);
+});
+test("a check stands when the next change comes from a page that has not seen the answer, and only the server says what was seen", async () => {
+  const p = await signUp(), c = await make(p, { ...harold(), review: null }), put = async (version: number, doc: object) => (await p.ok("PUT", `/api/cases/${c.id}`, { version, doc })).case as { doc: Doc };
+  const mine = { ...c.doc, review: { by: "Lee Sample", on: "2027-01-01", note: "", seen: "" } }, seen = (await put(2, mine)).doc.review?.seen;
+  expect(seen).toContain("/");
+  // The page sends its next changes before the answer to the first one is back, so it knows nothing of what the server noted.
+  const noted = (await put(3, { ...mine, notes: "Called the bank", ref: "F-9" })).doc;
+  expect([noted.notes, noted.ref, noted.review?.seen, checkedStill(answer(noted))]).toEqual(["Called the bank", "F-9", seen, true]);
+  expect((await put(4, { ...noted, notes: "", review: { ...noted.review, seen: "made up by the browser" } })).doc.review?.seen).toBe(seen);
+  // A changed fact still takes the check away, whatever the page says was seen.
+  expect((await put(5, { ...noted, cost: noted.cost + 100, review: { ...noted.review, seen } })).doc.review).toBeNull();
 });

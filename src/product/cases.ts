@@ -30,9 +30,8 @@ export function saveCase(ws: Workspace, id: string, version: number, given: Doc)
     if (old.version !== version) throw new Oops(409, STALE, "stale");
     if (doc.review && old.doc.review && JSON.stringify(factsOf(doc)) !== JSON.stringify(factsOf(old.doc))) doc = { ...doc, review: null };
     // The day of a check is the day in this workspace when it was made. Later changes keep it.
-    if (doc.review) doc = { ...doc, review: { ...doc.review, on: old.doc.review?.on ?? today(ws) } };
-    // The server notes what the attorney saw, so a figure that changes later shows.
-    if (doc.review && !old.doc.review) doc = { ...doc, review: { ...doc.review, seen: mark(answer(doc, ownFigures(ws.data))) } };
+    // The server also notes what the attorney saw, so a figure that changes later shows. The browser never sets either.
+    if (doc.review) doc = { ...doc, review: { ...doc.review, on: old.doc.review?.on ?? today(ws), seen: old.doc.review?.seen ?? mark(answer(doc, ownFigures(ws.data))) } };
     const what = describe(old.doc, doc);
     if (!what.length) return old;
     ws.data.insert("case_before", { case_id: id, number: old.version, doc: JSON.stringify(old.doc), what: what.join(". "), user_name: ws.userName });
