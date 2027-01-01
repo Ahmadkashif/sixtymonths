@@ -18,7 +18,7 @@ const review = { by: "Lee Sample", on: "2030-01-01", note: "", seen: "" };
 const start = async (zone: string) => {
   const p = await signUp(); await p.ok("PUT", "/api/workspace/zone", { zone });
   const made = (await p.ok("POST", "/api/cases", { name: "File 9", state: "VA", start: "2027-02", married: true })).case, url = `/api/cases/${made.id}`;
-  const put = async (version: number, doc: object) => (await p.ok("PUT", url, { version, doc })).case;
+  const put = async (version: number, doc: object, check?: boolean) => (await p.ok("PUT", url, { version, doc, check })).case;
   return { p, url, id: made.id as string, put, c: await put(1, { ...harold(), review: null }) };
 };
 const sheet = async (p: Person, url: string, more = {}) => words(new Uint8Array(await (await p.post(`${url}/print`, { what: "worksheet", ...more })).arrayBuffer()));
@@ -29,7 +29,7 @@ test.each([["America/New_York", "2027-01-15T01:00:00Z", "2027-01-14", "January 1
   const { p, url, id, put, c } = await start(zone); as(p);
   // A day sent by the browser is not used.
   expect((await p.ok("POST", "/api/figures", { ...fig, today: "2030-01-01" })).figure.added_on).toBe(day);
-  expect((await put(2, { ...c.doc, review })).doc.review.on).toBe(day);
+  expect((await put(2, { ...c.doc, review }, true)).doc.review.on).toBe(day);
   const paper = await sheet(p, url, { today: "2030-01-01" });
   expect(paper).toContain(`Made ${said}.`); expect(paper).toContain(`Checked by Lee Sample on ${said}`); expect(paper).not.toContain("2030");
   expect((await CasePage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) } as never)).props.today).toBe(day);
@@ -38,7 +38,7 @@ test.each([["America/New_York", "2027-01-15T01:00:00Z", "2027-01-14", "January 1
 
 test("a new zone moves no saved day, and a later change keeps the day of the check", async () => {
   at("2027-01-14T20:00:00Z");
-  const { p, url, put, c } = await start("Asia/Tokyo"), checked = await put(2, { ...c.doc, review });
+  const { p, url, put, c } = await start("Asia/Tokyo"), checked = await put(2, { ...c.doc, review }, true);
   await p.ok("POST", "/api/figures", fig);
   const saved = () => ["client_case", "own_figure", "case_before"].map((t) => db().prepare(`select * from ${t} where workspace_id = ? order by id`).all(p.ws)), before = saved();
   for (const zone of ["Pacific/Honolulu", "America/New_York"]) { await p.ok("PUT", "/api/workspace/zone", { zone }); expect(saved()).toEqual(before); }

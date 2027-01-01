@@ -23,16 +23,19 @@ export const addCase = (data: Scoped, doc: Doc) => open(data.insert<CaseRow>("cl
 export const getCase = (data: Scoped, id: string) => open(data.get<CaseRow>("client_case", id, NAME));
 export const listCases = (data: Scoped) => data.list<CaseRow>("client_case", { desc: true, limit: 5000 }).map(open);
 
-/** Saves a change if nobody else changed the case first, and keeps the version before it. A change to the facts takes the attorney's check away. */
-export function saveCase(ws: Workspace, id: string, version: number, given: Doc): Case {
+/** The attorney's check after a save. A new one is made only when the page asks for it. Without that, the check that stood stays as it was, or goes when the page took it away or a fact changed. */
+function checkAfter(ws: Workspace, old: Doc, doc: Doc, asked: boolean): Doc["review"] {
+  if (!doc.review) return null;
+  // The day is the day in this workspace. What the attorney saw is noted too, so a figure that changes later shows.
+  if (asked) return { ...doc.review, on: today(ws), seen: mark(answer(doc, ownFigures(ws.data))) };
+  return JSON.stringify(factsOf(doc)) === JSON.stringify(factsOf(old)) ? old.review : null;
+}
+/** Saves a change if nobody else changed the case first, and keeps the version before it. `check` is true when the attorney marks the case as checked. */
+export function saveCase(ws: Workspace, id: string, version: number, given: Doc, check = false): Case {
   return db().transaction(() => {
-    const old = getCase(ws.data, id); let doc = tidy(given);
+    const old = getCase(ws.data, id), tidied = tidy(given);
     if (old.version !== version) throw new Oops(409, STALE, "stale");
-    if (doc.review && old.doc.review && JSON.stringify(factsOf(doc)) !== JSON.stringify(factsOf(old.doc))) doc = { ...doc, review: null };
-    // The day of a check is the day in this workspace when it was made. Later changes keep it.
-    // The server also notes what the attorney saw, so a figure that changes later shows. The browser never sets either.
-    if (doc.review) doc = { ...doc, review: { ...doc.review, on: old.doc.review?.on ?? today(ws), seen: old.doc.review?.seen ?? mark(answer(doc, ownFigures(ws.data))) } };
-    const what = describe(old.doc, doc);
+    const doc = { ...tidied, review: checkAfter(ws, old.doc, tidied, check) }, what = describe(old.doc, doc);
     if (!what.length) return old;
     ws.data.insert("case_before", { case_id: id, number: old.version, doc: JSON.stringify(old.doc), what: what.join(". "), user_name: ws.userName });
     // Undo goes back 200 changes. Older versions are cleared, except those an attorney had checked.

@@ -21,7 +21,7 @@ test("two people can't overwrite each other", async () => {
 });
 test("changing a fact takes the attorney's check away, and a note doesn't", async () => {
   const p = await signUp(), c = await make(p, { ...harold(), review: null }), review = { by: "Lee Sample", on: "2026-12-31", note: "", seen: "made up by the browser" };
-  const checked = (await p.ok("PUT", `/api/cases/${c.id}`, { version: 2, doc: { ...c.doc, review } })).case;
+  const checked = (await p.ok("PUT", `/api/cases/${c.id}`, { version: 2, doc: { ...c.doc, review }, check: true })).case;
   expect(checked.doc.review.seen).toContain("/");
   const noted = (await p.ok("PUT", `/api/cases/${c.id}`, { version: 3, doc: { ...checked.doc, notes: "Called the bank" } })).case;
   expect(noted.doc.review?.by).toBe("Lee Sample");
@@ -29,7 +29,7 @@ test("changing a fact takes the attorney's check away, and a note doesn't", asyn
 });
 test("a firm's own figure is used in every case, only an owner adds it, and an old check stops standing", async () => {
   const p = await signUp(), m = await join(p), c = await make(p, { ...harold(), review: null }), fig = { state: "VA", kind: "divisorNorth", value: 10000, from: "2027-01-01", to: "2027-12-31", source: "Broadcast 2027-1, page 2" };
-  await p.ok("PUT", `/api/cases/${c.id}`, { version: 2, doc: { ...c.doc, review: { by: "Lee Sample", on: "2026-12-31", note: "", seen: "" } } });
+  await p.ok("PUT", `/api/cases/${c.id}`, { version: 2, doc: { ...c.doc, review: { by: "Lee Sample", on: "2026-12-31", note: "", seen: "" } }, check: true });
   const sheet = async () => (await import("../pdf-text")).words(new Uint8Array(await (await p.post(`/api/cases/${c.id}/print`, { what: "worksheet" })).arrayBuffer()));
   expect(await sheet()).toContain("Checked by Lee Sample");
   expect((await m.post("/api/figures", fig)).status).toBe(403);
@@ -59,8 +59,8 @@ test("a closed case makes room, and opening it again needs room", async () => {
   expect((await p.call("PATCH", `/api/cases/${ids[0]}`, { closed: false })).status).toBe(402);
 });
 test("a check stands when the next change comes from a page that has not seen the answer, and only the server says what was seen", async () => {
-  const p = await signUp(), c = await make(p, { ...harold(), review: null }), put = async (version: number, doc: object) => (await p.ok("PUT", `/api/cases/${c.id}`, { version, doc })).case as { doc: Doc };
-  const mine = { ...c.doc, review: { by: "Lee Sample", on: "2027-01-01", note: "", seen: "" } }, seen = (await put(2, mine)).doc.review?.seen;
+  const p = await signUp(), c = await make(p, { ...harold(), review: null }), put = async (version: number, doc: object, check?: boolean) => (await p.ok("PUT", `/api/cases/${c.id}`, { version, doc, check })).case as { doc: Doc };
+  const mine = { ...c.doc, review: { by: "Lee Sample", on: "2027-01-01", note: "", seen: "" } }, seen = (await put(2, mine, true)).doc.review?.seen;
   expect(seen).toContain("/");
   // The page sends its next changes before the answer to the first one is back, so it knows nothing of what the server noted.
   const noted = (await put(3, { ...mine, notes: "Called the bank", ref: "F-9" })).doc;
@@ -68,4 +68,17 @@ test("a check stands when the next change comes from a page that has not seen th
   expect((await put(4, { ...noted, notes: "", review: { ...noted.review, seen: "made up by the browser" } })).doc.review?.seen).toBe(seen);
   // A changed fact still takes the check away, whatever the page says was seen.
   expect((await put(5, { ...noted, cost: noted.cost + 100, review: { ...noted.review, seen } })).doc.review).toBeNull();
+});
+test("a check that a changed fact took away never comes back unless the page asks for a new one", async () => {
+  const p = await signUp(), c = await make(p, { ...harold(), review: null }), review = { by: "Lee Sample", on: "2027-01-01", note: "", seen: "" };
+  const put = async (version: number, doc: object, check?: boolean) => (await p.ok("PUT", `/api/cases/${c.id}`, { version, doc, check })).case.doc as Doc;
+  // A whole check that nobody asked for makes none.
+  expect((await put(2, { ...c.doc, notes: "One", review })).review).toBeNull();
+  const checked = await put(3, { ...c.doc, notes: "One", review }, true); expect(checked.review?.by).toBe("Lee Sample");
+  // A page that has not seen the answer, or an older page, still sends the old check after the fact that took it away.
+  const dearer = { ...checked, cost: checked.cost + 100 }; expect((await put(4, dearer)).review).toBeNull();
+  for (const [i, more] of [{ notes: "Two" }, { premium: 5 }, { name: "Another name" }, { cost: checked.cost, notes: "Three" }].entries()) expect([more, (await put(5 + i, { ...dearer, ...more })).review]).toEqual([more, null]);
+  // While a check stands, a save that doesn't ask can't change who made it or what it says.
+  const again = await put(9, { ...dearer, review }, true); expect(checkedStill(answer(again))).toBe(true);
+  expect((await put(10, { ...again, notes: "Four", review: { ...again.review, by: "Somebody else", note: "Changed" } })).review).toEqual(again.review);
 });

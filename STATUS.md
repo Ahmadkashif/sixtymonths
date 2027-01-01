@@ -26,7 +26,7 @@ Sixty Months, first version. Checked January 1, 2027. Port 5202.
 
 On January 1, 2027, from a clean copy after `npm ci`:
 
-- 140 unit and API tests pass. 20 browser runs pass (10 journeys, laptop and 360 px phone). In this run each workspace had its own time zone, and `npm ci` was not run again.
+- 141 unit and API tests pass. 22 browser runs pass (11 journeys, laptop and 360 px phone). In this run each workspace had its own time zone, and `npm ci` was not run again.
 - Lighthouse on a phone profile: home page performance 95, 99 and 98; How it works 97. Accessibility, best practices and search 100 on both.
 - Home page: 247 KB before pictures.
 - `docker compose up --build` starts, answers its health check, opens the sample and prints a worksheet.
@@ -40,6 +40,7 @@ On January 1, 2027, from a clean copy after `npm ci`:
 - **Virginia's January 2027 figures come from a document marked draft,** and its utility amounts differ from the manual's.
 - **Later months use today's figures.** When a route runs past a figure's last day, it says so beside the date and on the family's sheet.
 - **No interest, tax, price rises or living costs,** so a real family's savings will move differently.
+- **A page left open during this update can't mark a case as checked.** The case goes back to "Draft, not checked" and no message says why. Reload the page, then mark it again. Other changes made on that page are saved.
 - Care at home, assisted living, couples who both need care, estate recovery and veterans' benefits are left out.
 - Email, Stripe and the contact address are off until the owner sets them. Without them, mail waits in the outbox and the site offers only the free trial.
 
