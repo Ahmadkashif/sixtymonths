@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { type Figure, figures, isDay, type Kind, kinds, type State } from "../engine/index.ts";
 import type { Scoped } from "../server/scoped.ts";
-export type OwnRow = { id: string; state: State; kind: Kind; value: number; from_day: string; to_day: string; source: string; user_name: string; /** The day where the person was. */ added_on: string | null; created_at: string };
+export type OwnRow = { id: string; state: State; kind: Kind; value: number; from_day: string; to_day: string; source: string; user_name: string; /** The day in the workspace when it was typed in. */ added_on: string | null; created_at: string };
 const day = z.string().refine(isDay, "Use a full date");
 export const NewFigure = z.object({ state: z.enum(["FL", "VA"]), kind: z.enum(Object.keys(kinds) as [Kind, ...Kind[]]), value: z.number().finite().positive("Use a number above 0").max(1e8), from: day, to: day, source: z.string().trim().min(3, "Say where you read it").max(300) })
   .refine((x) => x.from <= x.to, { path: ["to"], message: "The last day comes before the first" }).refine((x) => x.from >= "2027-01-01", { path: ["from"], message: "Start in 2027 or later" })
