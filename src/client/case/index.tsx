@@ -19,12 +19,11 @@ import { type Change, useCase } from "./save";
 
 const tabs = [["compare", "Compare"], ["working", "Working"], ["figures", "Figures"], ["print", "Check and print"], ["changes", "Changes"]] as const;
 export type Tab = (typeof tabs)[number][0];
-type Item = { id: string; what: string; user_name: string; created_at: string };
-const today = () => new Date().toLocaleDateString("en-CA");
+type Item = { id: string; what: string; user_name: string; when: string };
 export const At = ({ c }: { c?: Cite }) => (c ? <a className="cite" href={sources[c.source].url} target="_blank" rel="noreferrer" title={sources[c.source].name}>{c.at}<span className="hidden"> in {sources[c.source].name}, opens in a new tab</span></a> : null);
 const Notes = ({ notes }: { notes: Note[] }) => <ul className="notes">{notes.map((n, i) => <li key={i} className={n.level}><b>{{ stop: "Stops the plan", check: "Check", note: "Note" }[n.level]}</b> {n.text} <At c={n.cite} /></li>)}</ul>;
 
-export function CaseScreen({ item, keep, firm, start }: { item: Case; /** Why this person can't delete the case. Empty when they can. */ keep: string; firm: Figure[]; start: Tab }) {
+export function CaseScreen({ item, keep, firm, start, today }: { item: Case; /** Why this person can't delete the case. Empty when they can. */ keep: string; firm: Figure[]; start: Tab; /** The day in this workspace. */ today: string }) {
   const f = useCase(item), d = f.doc, a = useMemo(() => answer(d, firm), [d, firm]), [tab, setTab] = useState<Tab>(start), [side, setSide] = useState<"facts" | "routes">(ready(d) ? "routes" : "facts"), [changes, setChanges] = useState<Item[] | "failed" | null>(null);
   const go = (t: Tab) => { setTab(t); window.history.replaceState(null, "", `?tab=${t}`); };
   const keys = (e: KeyboardEvent) => { const i = tabs.findIndex(([t]) => t === tab), n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null; if (n === null) return; e.preventDefault(); const t = tabs[(n + tabs.length) % tabs.length][0]; go(t); document.getElementById(`tab-${t}`)?.focus(); };
@@ -44,8 +43,8 @@ export function CaseScreen({ item, keep, firm, start }: { item: Case; /** Why th
             {a.blocked.length > 0 && tab !== "changes" && <div className="stop-box"><h2>No figures for {monthName(a.start)}</h2><p>{list(a.blocked)}. A plan can&apos;t start after a figure&apos;s last day, so nothing is worked out.</p><p>Choose an earlier month, or have an owner <Link href="/app/figures">add the figure with its source</Link>.</p></div>}
             {!a.blocked.length && !ready(d) && tab !== "changes" && <div className="stop-box wait"><h2>A few facts first</h2><p>Enter {list(need)}. The routes appear as soon as there is something to compare.</p></div>}
             {!a.blocked.length && (ready(d) || tab === "figures") && <>{tab === "compare" && <Compare a={a} firm={firm} need={need} />}{tab === "working" && <Working a={a} />}{tab === "figures" && <Figures a={a} />}</>}
-            {tab === "print" && <Printing a={a} id={item.id} flush={f.flush} change={f.change} can={!a.blocked.length && ready(d)} />}
-            {tab === "changes" && <div className="column"><p>Every change to this case. {item.closed ? "It is closed, so open it again before you undo a change." : <>&ldquo;Undo&rdquo; at the top takes back the newest one, then the one before it.</>} Once a case was checked or closed, a change you undo stays in this list.</p>{changes === "failed" && <p role="alert">The list did not load. Open this tab again to try once more.</p>}<ul className="changes">{Array.isArray(changes) && changes.map((h) => <li key={h.id}><p className="said">{h.what}</p><small className="soft">{h.user_name}, {new Date(h.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</small></li>)}</ul>{changes?.length === 0 && <p>No changes yet.</p>}
+            {tab === "print" && <Printing a={a} today={today} id={item.id} flush={f.flush} change={f.change} can={!a.blocked.length && ready(d)} />}
+            {tab === "changes" && <div className="column"><p>Every change to this case. {item.closed ? "It is closed, so open it again before you undo a change." : <>&ldquo;Undo&rdquo; at the top takes back the newest one, then the one before it.</>} Once a case was checked or closed, a change you undo stays in this list.</p>{changes === "failed" && <p role="alert">The list did not load. Open this tab again to try once more.</p>}<ul className="changes">{Array.isArray(changes) && changes.map((h) => <li key={h.id}><p className="said">{h.what}</p><small className="soft">{h.user_name}, {h.when}</small></li>)}</ul>{changes?.length === 0 && <p>No changes yet.</p>}
               <section className="panel"><h2>Finished with this case?</h2><p>Close it to move it off your list. Nothing is lost, and it no longer counts toward your plan.</p><div className="row"><Do path={`/api/cases/${item.id}`} method="PATCH" body={{ closed: !item.closed }} then="/app">{item.closed ? "Open it again" : "Close this case"}</Do>{!keep && <Do path={`/api/cases/${item.id}`} method="DELETE" confirm={`Delete ${d.name}? This can't be undone.`} then="/app">Delete</Do>}</div>{keep && <p className="soft">{keep}</p>}</section></div>}
           </div>
         </section>
@@ -87,13 +86,13 @@ function Figures({ a }: { a: Answer }) {
 }
 export const FigureTable = ({ rows }: { rows: Figure[] }) => <table className="table fold figures"><thead><tr><th>Figure</th><th className="num">Amount</th><th>Used until, and source</th></tr></thead><tbody>{rows.map((f) => <tr key={`${f.state}${f.kind}${f.from}${f.firm?.on ?? ""}`}><td>{kinds[f.kind]}</td><td className="num">{usd(f.value)}</td><td><b>{longDay(f.to)}</b>{f.ours && ", an end we set because the source gives none"}. {f.firm ? `Typed in by ${f.firm.by} on ${longDay(f.firm.on)}: ${f.firm.source}` : <><a href={sources[f.source!].url} target="_blank" rel="noreferrer">{sources[f.source!].name}</a>, {f.where}. Dated: {sources[f.source!].dated}</>}{f.draft && <span className="mark draft">State&apos;s draft</span>}</td></tr>)}</tbody></table>;
 
-function Printing({ a, id, flush, change, can }: { a: Answer; id: string; flush: () => Promise<boolean>; change: Change; can: boolean }) {
+function Printing({ a, today, id, flush, change, can }: { a: Answer; today: string; id: string; flush: () => Promise<boolean>; change: Change; can: boolean }) {
   const d: Doc = a.d, [busy, setBusy] = useState(""), [error, setError] = useState(""), [said, setSaid] = useState(""), [by, setBy] = useState(d.review?.by ?? ""), [note, setNote] = useState(d.review?.note ?? ""), still = checkedStill(a);
   const run = async (what: Print) => {
     setBusy(what); setError(""); setSaid("");
     try {
       if (!(await flush())) throw new Error("Your last change is not saved yet, so nothing was printed. Try again.");
-      const res = await fetch(`/api/cases/${id}/print`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ what, today: today() }) });
+      const res = await fetch(`/api/cases/${id}/print`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ what }) });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "That did not print. Try again.");
       const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "case.pdf"), url = URL.createObjectURL(await res.blob()), el = document.createElement("a");
       el.href = url; el.download = name; el.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000); setSaid(`Saved ${name} to your downloads.`);
@@ -103,7 +102,7 @@ function Printing({ a, id, flush, change, can }: { a: Answer; id: string; flush:
     <div className="stack printing">
       <section className="panel stack" aria-labelledby="check"><h2 id="check">Attorney&apos;s check</h2>
         {d.review ? <><p>{still ? <>Checked by <b>{d.review.by}</b> on {longDay(d.review.on)}. {d.review.note}</> : <>{d.review.by} checked this on {longDay(d.review.on)}, but a state figure or rule has changed since. The papers say &ldquo;draft&rdquo; until it is checked again.</>}</p><button type="button" className="quiet fit" onClick={() => change((c) => ({ ...c, review: null }))}>Take the check away</button></>
-          : <><p>Until an attorney has checked it, every paper says &ldquo;draft&rdquo;. Changing a fact later takes the check away.</p><div className="grid"><Text label="Attorney" value={by} max={80} onChange={setBy} /><Text label="Note, printed on the worksheet" value={note} max={500} onChange={setNote} /></div><button type="button" className="button" disabled={!by.trim() || !can} onClick={() => change((c) => ({ ...c, review: { by: by.trim(), on: today(), note, seen: "" } }))}>Mark as checked</button></>}</section>
+          : <><p>Until an attorney has checked it, every paper says &ldquo;draft&rdquo;. Changing a fact later takes the check away.</p><div className="grid"><Text label="Attorney" value={by} max={80} onChange={setBy} /><Text label="Note, printed on the worksheet" value={note} max={500} onChange={setNote} /></div><button type="button" className="button" disabled={!by.trim() || !can} onClick={() => change((c) => ({ ...c, review: { by: by.trim(), on: today, note, seen: "" } }))}>Mark as checked</button></>}</section>
       <section aria-labelledby="out"><h2 id="out">Papers</h2><p role="alert">{error}</p><p role="status">{said}</p>
         <ul>{prints.map((p) => <li key={p}><div><h3>{printNames[p][0]}</h3><p>{printNames[p][1]}</p></div><button type="button" className="quiet" disabled={!!busy || (p !== "papers" && !can)} onClick={() => void run(p)}>{busy === p ? "Making it" : "Download"}<span className="hidden"> {printNames[p][0]}</span></button></li>)}</ul></section>
     </div>

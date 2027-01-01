@@ -3,6 +3,7 @@ import { db } from "../server/db.ts";
 import { Oops } from "../server/errors.ts";
 import type { Scoped } from "../server/scoped.ts";
 import type { Workspace } from "../server/workspace.ts";
+import { today } from "../server/zone.ts";
 import { answer, mark } from "./answer.ts";
 import { describe } from "./describe.ts";
 import { type Doc, factsOf, readDoc, tidy } from "./doc.ts";
@@ -28,6 +29,8 @@ export function saveCase(ws: Workspace, id: string, version: number, given: Doc)
     const old = getCase(ws.data, id); let doc = tidy(given);
     if (old.version !== version) throw new Oops(409, STALE, "stale");
     if (doc.review && old.doc.review && JSON.stringify(factsOf(doc)) !== JSON.stringify(factsOf(old.doc))) doc = { ...doc, review: null };
+    // The day of a check is the day in this workspace when it was made. Later changes keep it.
+    if (doc.review) doc = { ...doc, review: { ...doc.review, on: old.doc.review?.on ?? today(ws) } };
     // The server notes what the attorney saw, so a figure that changes later shows.
     if (doc.review && !old.doc.review) doc = { ...doc, review: { ...doc.review, seen: mark(answer(doc, ownFigures(ws.data))) } };
     const what = describe(old.doc, doc);
