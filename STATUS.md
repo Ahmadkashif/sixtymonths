@@ -26,7 +26,7 @@ Sixty Months, first version. Checked January 1, 2027. Port 5202.
 
 On January 1, 2027, from a clean copy after `npm ci`:
 
-- 120 unit and API tests pass. 18 browser runs pass (9 journeys, laptop and 360 px phone).
+- 128 unit and API tests pass. 18 browser runs pass (9 journeys, laptop and 360 px phone).
 - Lighthouse on a phone profile: home page performance 95, 99 and 98; How it works 97. Accessibility, best practices and search 100 on both.
 - Home page: 247 KB before pictures.
 - `docker compose up --build` starts, answers its health check, opens the sample and prints a worksheet.

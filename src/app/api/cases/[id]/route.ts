@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { type CaseRow, getCase, saveCase } from "@/product/cases";
+import { type CaseRow, FINISHED, getCase, saveCase } from "@/product/cases";
 import { Doc } from "@/product/doc";
+import { assertCanDelete } from "@/product/finished";
 import { api } from "@/server/api";
 import { assertRoom } from "@/server/plans";
 
@@ -17,6 +18,7 @@ export const PATCH = api(async ({ ws, params, body }) => {
 });
 export const DELETE = api(({ ws, params }) => {
   const c = getCase(ws.data, params.id);
+  assertCanDelete(ws, c, FINISHED);
   ws.data.remove("client_case", c.id);
   ws.record("case.deleted", c.name);
 });
